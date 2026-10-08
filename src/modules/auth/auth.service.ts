@@ -135,16 +135,43 @@ export async function verifyRecaptcha(token: string | undefined, ip: string): Pr
     }
     return true;
   }
-  if (!token) return false;
+  if (!token) {
+    console.warn('[verifyRecaptcha] no token supplied — rejecting request.');
+    return false;
+  }
   try {
+    // URLSearchParams rather than string interpolation: the token is opaque
+    // third-party input and a stray & or = in it would silently corrupt the
+    // form body, producing a verification failure with no visible cause.
     const res = await fetch('https://www.google.com/recaptcha/api/siteverify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: `secret=${secret}&response=${token}&remoteip=${ip}`
+      body: new URLSearchParams({ secret, response: token, remoteip: ip }).toString(),
     });
-    const data = await res.json() as { success: boolean; score?: number };
-    return data.success && (data.score === undefined || data.score >= 0.5);
-  } catch {
+    const data = await res.json() as {
+      success: boolean;
+      score?: number;
+      hostname?: string;
+      'error-codes'?: string[];
+    };
+
+    const scoreOk = data.score === undefined || data.score >= 0.5;
+    if (!data.success || !scoreOk) {
+      // Google's own reason for the rejection. Without this a domain missing
+      // from the key's allowlist, a mismatched secret and a low bot score are
+      // indistinguishable from each other and from a genuine failure — every
+      // one of them surfaces to the client as a bare `recaptcha_failed`.
+      console.warn('[verifyRecaptcha] rejected', {
+        success: data.success,
+        score: data.score,
+        hostname: data.hostname,
+        errorCodes: data['error-codes'],
+      });
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error('[verifyRecaptcha] siteverify request failed', err);
     return false;
   }
 }
