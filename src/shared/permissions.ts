@@ -20,6 +20,7 @@ export const PERMISSIONS = [
   'wall.restrict',  // stop someone from commenting on profile walls, for a while or until lifted
   'catalog.review', // approve / reject community artist and album submissions
   'catalog.manage', // directly create / edit / delete catalog artists and albums
+  'catalog.review_own', // approve / reject your own catalog submissions (superadmin-only preset)
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

@@ -61,7 +61,8 @@ export async function reviewCatalogEntry(
   const Model = (kind === 'artist' ? CatalogArtist : CatalogAlbum) as mongoose.Model<ICatalogArtist | ICatalogAlbum>;
   const current = await Model.findById(oid(id)).lean<Claimed & { artistId?: mongoose.Types.ObjectId }>();
   if (!current) return notFound();
-  if (String(current.submittedBy) === reviewer.userId) return fail(403, 'CATALOG_SELF_REVIEW', 'You cannot review your own submission');
+  // Same DB-authoritative copy as the catalog.review check above.
+  if (String(current.submittedBy) === reviewer.userId && !hasPermission(dbUser.permissions, 'catalog.review_own')) return fail(403, 'CATALOG_SELF_REVIEW', 'You cannot review your own submission');
   if (current.status !== 'pending') return fail(409, 'CATALOG_ALREADY_REVIEWED', 'This entry was already reviewed');
 
   // Checked before the claim so a refusal leaves the album pending and nothing to roll back.

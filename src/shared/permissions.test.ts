@@ -17,4 +17,11 @@ describe('catalog permissions in role presets', () => {
     expect(ROLE_PRESETS.superadmin).toContain('catalog.review');
     expect(ROLE_PRESETS.superadmin).toContain('catalog.manage');
   });
+
+  it('catalog.review_own is superadmin-only', () => {
+    expect(ROLE_PRESETS.superadmin).toContain('catalog.review_own');
+    expect(ROLE_PRESETS.admin).not.toContain('catalog.review_own');
+    expect(ROLE_PRESETS.mod).not.toContain('catalog.review_own');
+    expect(ROLE_PRESETS.user).not.toContain('catalog.review_own');
+  });
 });

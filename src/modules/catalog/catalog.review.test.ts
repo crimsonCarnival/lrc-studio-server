@@ -110,6 +110,42 @@ describe('reviewCatalogEntry', () => {
     expect((await CatalogArtist.findById(a._id))!.status).toBe('pending');
   });
 
+  it('lets a holder of catalog.review_own approve their own pending entry', async () => {
+    const perms = ['catalog.review', 'catalog.review_own'];
+    const userId = await seedUser(perms);
+    const a = await seedArtist(userId);
+    const r = await reviewCatalogEntry({ userId, permissions: perms }, 'artist', String(a._id), 'approve');
+    expect('entry' in r).toBe(true);
+    expect((await CatalogArtist.findById(a._id))!.status).toBe('approved');
+  });
+
+  it('lets a holder of catalog.review_own reject their own pending entry', async () => {
+    const perms = ['catalog.review', 'catalog.review_own'];
+    const userId = await seedUser(perms);
+    const a = await seedArtist(userId);
+    const r = await reviewCatalogEntry({ userId, permissions: perms }, 'artist', String(a._id), 'reject');
+    expect('entry' in r).toBe(true);
+    expect((await CatalogArtist.findById(a._id))!.status).toBe('rejected');
+  });
+
+  it('still refuses self-review for a reviewer without catalog.review_own, on both decisions', async () => {
+    const rev = await reviewerOf();
+    const a = await seedArtist(rev.userId);
+    for (const decision of ['approve', 'reject'] as const) {
+      const r = errOf(await reviewCatalogEntry(rev, 'artist', String(a._id), decision));
+      expect(r).toMatchObject({ code: 'CATALOG_SELF_REVIEW', status: 403 });
+    }
+    expect((await CatalogArtist.findById(a._id))!.status).toBe('pending');
+  });
+
+  it('checks catalog.review_own against the DB copy, not the passed permissions', async () => {
+    const userId = await seedUser(REVIEW); // revoked in DB after the session loaded it
+    const a = await seedArtist(userId);
+    const r = errOf(await reviewCatalogEntry({ userId, permissions: ['catalog.review', 'catalog.review_own'] }, 'artist', String(a._id), 'approve'));
+    expect(r).toMatchObject({ code: 'CATALOG_SELF_REVIEW', status: 403 });
+    expect((await CatalogArtist.findById(a._id))!.status).toBe('pending');
+  });
+
   it('404s on an unknown or malformed id', async () => {
     const rev = await reviewerOf();
     expect(errOf(await reviewCatalogEntry(rev, 'artist', 'nope', 'approve')).code).toBe('CATALOG_NOT_FOUND');
